@@ -571,16 +571,95 @@ function urlWithoutFragment(url) {
     return url.split("#")[0];
 }
 
+/**
+ * Wendet den Filter aus "Jetzt offen" auf die offenen Tabs an. Gleiche
+ * Syntax wie die Suche: woerter, "phrase", -ausschliessen, site:.
+ * Gesucht wird in Titel, Adresse und - falls gelesen - im Seitentext.
+ * @returns {Promise<object[]|null>} passende Tabs, null = kein Filter
+ */
+async function filterOpenTabs(allTabs) {
+    const filterText = document.getElementById("offen-filter").value.trim();
+
+    if (filterText === "") {
+        return null;
+    }
+
+    const pageEntries = await TabArchivDb.listPages();
+    const pagesByUrl = new Map(pageEntries.map((pageEntry) => [pageEntry.url, pageEntry]));
+
+    // Die Suche arbeitet mit Adress-Eintraegen; je Adresse merken, welche Tabs dazu gehoeren.
+    const tabsByUrl = new Map();
+
+    for (const tab of allTabs) {
+        if (!tabsByUrl.has(tab.url)) {
+            tabsByUrl.set(tab.url, []);
+        }
+        tabsByUrl.get(tab.url).push(tab);
+    }
+
+    const urlEntries = Array.from(tabsByUrl.entries()).map(([url, tabs]) => ({
+        url: url,
+        title: tabs[0].title || "",
+        lastSeen: 0,
+        snapshotCount: 0
+    }));
+
+    const results = TabArchivSearch.search(filterText, urlEntries, pagesByUrl);
+    const matchingUrls = new Set(results.map((result) => result.urlEntry.url));
+
+    return allTabs.filter((tab) => matchingUrls.has(tab.url));
+}
+
+/**
+ * Schliesst alle Tabs, die zum Filter passen. Angeheftete Tabs und das
+ * Tab-Archiv selbst bleiben offen.
+ */
+async function closeFilteredTabs() {
+    const allTabs = await browser.tabs.query({ windowType: "normal" });
+    const matchingTabs = await filterOpenTabs(allTabs);
+
+    if (matchingTabs === null) {
+        showMessage("Erst oben einen Filter eingeben, z. B. youtube -diode -elefant");
+        return;
+    }
+
+    const ownUrl = browser.runtime.getURL("");
+    const closableTabs = matchingTabs.filter((tab) => !tab.pinned && !tab.url.startsWith(ownUrl));
+    const pinnedCount = matchingTabs.filter((tab) => tab.pinned).length;
+
+    if (closableTabs.length === 0) {
+        showMessage("Keine Tabs zum Schließen gefunden.");
+        return;
+    }
+
+    if (!window.confirm(closableTabs.length + " Tabs schließen? Vorher wird ein Schnappschuss gesichert.")) {
+        return;
+    }
+
+    await closeTabsSafely(closableTabs.map((tab) => tab.id));
+
+    if (pinnedCount > 0) {
+        showMessage(closableTabs.length + " Tabs geschlossen, " + pinnedCount + " angeheftete bleiben offen. Der Stand davor ist gesichert.");
+    }
+}
+
 async function renderOpenTabs() {
     const allWindows = await browser.windows.getAll({ populate: true, windowTypes: ["normal"] });
-    const allTabs = allWindows.flatMap((browserWindow) => browserWindow.tabs);
+    const everyTab = allWindows.flatMap((browserWindow) => browserWindow.tabs);
+    const filteredTabs = await filterOpenTabs(everyTab);
+    const allTabs = filteredTabs === null ? everyTab : filteredTabs;
+    const visibleTabIds = new Set(allTabs.map((tab) => tab.id));
+    const filterInfo = document.getElementById("offen-filter-info");
+
+    filterInfo.textContent = filteredTabs === null ? "" : filteredTabs.length + " von " + everyTab.length + " Tabs passen";
+
     const grouping = document.getElementById("offen-gruppierung").value;
     const container = document.getElementById("offen-liste");
 
     // Doppelte zaehlen
     const countByUrl = new Map();
 
-    for (const tab of allTabs) {
+    for (const tab of everyTab) {
         const key = urlWithoutFragment(tab.url);
         countByUrl.set(key, (countByUrl.get(key) || 0) + 1);
     }
@@ -588,7 +667,7 @@ async function renderOpenTabs() {
     const duplicateCount = Array.from(countByUrl.values()).reduce((sum, count) => sum + count - 1, 0);
 
     document.getElementById("offen-anzahl").textContent =
-        allWindows.length + " Fenster, " + allTabs.length + " Tabs, davon " + duplicateCount + " doppelt";
+        allWindows.length + " Fenster, " + everyTab.length + " Tabs, davon " + duplicateCount + " doppelt";
 
     const buildOpenTabRow = (tab) => {
         const badges = [];
@@ -647,9 +726,15 @@ async function renderOpenTabs() {
     }
 
     allWindows.forEach((browserWindow, windowIndex) => {
+        const windowTabs = browserWindow.tabs.filter((tab) => visibleTabIds.has(tab.id));
+
+        if (windowTabs.length === 0) {
+            return;
+        }
+
         container.append(createElement("section", { className: "gruppe" }, [
-            createElement("h3", { text: "Fenster " + (windowIndex + 1) + " (" + browserWindow.tabs.length + " Tabs)" + (browserWindow.focused ? " · aktiv" : "") }),
-            createElement("ol", { className: "tabliste" }, browserWindow.tabs.map(buildOpenTabRow))
+            createElement("h3", { text: "Fenster " + (windowIndex + 1) + " (" + windowTabs.length + " Tabs)" + (browserWindow.focused ? " · aktiv" : "") }),
+            createElement("ol", { className: "tabliste" }, windowTabs.map(buildOpenTabRow))
         ]));
     });
 }
@@ -935,6 +1020,15 @@ function wireUpPage() {
     document.getElementById("nur-markierte").addEventListener("change", renderTimeline);
 
     document.getElementById("offen-gruppierung").addEventListener("change", renderOpenTabs);
+
+    let openFilterTimer = null;
+
+    document.getElementById("offen-filter").addEventListener("input", () => {
+        clearTimeout(openFilterTimer);
+        openFilterTimer = setTimeout(renderOpenTabs, 200);
+    });
+
+    document.getElementById("offen-treffer-schliessen").addEventListener("click", closeFilteredTabs);
     document.getElementById("offen-doppelte-schliessen").addEventListener("click", closeDuplicateTabs);
     document.getElementById("offen-auswahl-schliessen").addEventListener("click", () => {
         const checkedBoxes = Array.from(document.querySelectorAll("#offen-liste input[type=checkbox]:checked"));

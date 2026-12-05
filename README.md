@@ -61,6 +61,9 @@ macht sofort einen Schnappschuss, **Strg+Umschalt+U** öffnet das Popup.
   Tabs werden „schlafend“ geöffnet und laden erst beim Anklicken; 300 Tabs frieren Firefox also nicht ein.
 - **Jetzt offen**: alle offenen Tabs nach Fenster oder Website gruppiert, doppelte Tabs mit einem
   Klick schließen, angekreuzte schließen (vorher wird immer automatisch gesichert).
+- **Aufräumen per Filter** (in „Jetzt offen“): z. B. `youtube -diode -elefant` zeigt alle
+  YouTube-Tabs, in deren Titel, Adresse oder Seitentext weder „diode“ noch „elefant“ vorkommt;
+  **Treffer schließen** schließt genau diese (angeheftete Tabs bleiben, vorher wird gesichert).
 - Ältere automatische Schnappschüsse werden nach 14 Tagen auf einen pro Tag ausgedünnt (in der
   Erweiterung; die Desktop-App behält alle Dateien).
 - Export als JSON (komplett) und als Lesezeichen-HTML, Import.

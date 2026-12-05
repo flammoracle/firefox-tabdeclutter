@@ -160,6 +160,7 @@ button.gefahr:hover { border-color: var(--weg); color: var(--weg); }
 .abzeichen.doppelt { background: #fde2e1; color: var(--weg); }
 .tabzeile .aktionen button { padding: 1px 8px; font-size: 12px; }
 
+.filter-zeile input { flex: 1; max-width: 520px; padding: 6px 10px; border: 1px solid var(--linie); border-radius: 6px; background: var(--flaeche); }
 .such-kopf { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
 #such-ergebnisse, #offen-liste { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; padding: 8px; }
 .gruppe h3 { font-size: 14px; margin: 10px 6px 4px; }
