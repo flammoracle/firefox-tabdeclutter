@@ -171,6 +171,28 @@ public sealed class CoreTests : IDisposable
     }
 
     [Fact]
+    public void SearchIndex_FindsTabsByTag_AndSkipsTagSnapshotsWhenComparing()
+    {
+        var store = new ArchiveStore(Path.Combine(_testFolder, "daten"), "PC");
+        store.SaveSnapshot(MakeSnapshot(1000, "https://a.example/eins"));
+
+        var tagSnapshot = MakeSnapshot(2000, "https://www.youtube.com/watch?v=x");
+        tagSnapshot.Reason = "tag";
+        tagSnapshot.Label = "Elektronik";
+        store.SaveSnapshot(tagSnapshot);
+
+        store.SaveSnapshot(MakeSnapshot(3000, "https://a.example/zwei"));
+
+        using var index = new SearchIndex(Path.Combine(_testFolder, "index.db"));
+        index.Refresh(store);
+
+        Assert.Equal("https://www.youtube.com/watch?v=x", Assert.Single(index.Search("elektronik")).Url);
+
+        var newest = index.ListSnapshots()[0];
+        Assert.EndsWith("fp1000.json", index.FindPreviousSnapshotPath(newest));
+    }
+
+    [Fact]
     public void SnapshotCompare_FindsAddedAndRemoved()
     {
         var older = MakeSnapshot(1, "https://a", "https://b");

@@ -64,6 +64,9 @@ macht sofort einen Schnappschuss, **Strg+Umschalt+U** öffnet das Popup.
 - **Aufräumen per Filter** (in „Jetzt offen“): z. B. `youtube -diode -elefant` zeigt alle
   YouTube-Tabs, in deren Titel, Adresse oder Seitentext weder „diode“ noch „elefant“ vorkommt;
   **Treffer schließen** schließt genau diese (angeheftete Tabs bleiben, vorher wird gesichert).
+- **Unter Tag speichern und schließen** (ebenfalls in „Jetzt offen“): die angekreuzten Tabs, sonst
+  alle Filtertreffer, werden als eigener markierter Eintrag „Tag: …“ im Verlauf gespeichert und
+  geschlossen. Die Suche findet sie über den Tag-Namen, auch in der Desktop-App.
 - Ältere automatische Schnappschüsse werden nach 14 Tagen auf einen pro Tag ausgedünnt (in der
   Erweiterung; die Desktop-App behält alle Dateien).
 - Export als JSON (komplett) und als Lesezeichen-HTML, Import.

@@ -46,6 +46,25 @@ const server = http.createServer((request, response) => {
     console.log('Meldung:', await page.textContent('#meldung'));
     console.log('Übrig:', await page.evaluate(() => __mock.state.windows.flatMap((w) => w.tabs).map((t) => t.title).join(' | ')));
     console.log('Schnappschüsse:', await page.evaluate(async () => (await TabArchivDb.countAll()).snapshots));
+    // Unter Tag speichern: Filter auf Diode, Tag "Elektronik"
+    await page.fill('#offen-filter', 'diode');
+    await page.waitForTimeout(400);
+    await page.fill('#offen-tag', 'Elektronik');
+    await page.click('#offen-tag-speichern');
+    await page.waitForTimeout(600);
+    console.log('Tag-Meldung:', await page.textContent('#meldung'));
+    console.log('Übrig nach Tag:', await page.evaluate(() => __mock.state.windows.flatMap((w) => w.tabs).map((t) => t.title).join(' | ')));
+    const latest = await page.evaluate(async () => { const s = await TabArchivDb.getLatestSnapshot(); return s.kind || 'normal'; });
+    console.log('Letzter Gesamtstand ist:', latest);
+    await page.fill('#offen-filter', '');
+    await page.fill('#suchfeld', 'elektronik');
+    await page.waitForTimeout(500);
+    console.log('Suche elektronik:', await page.textContent('#such-anzahl'), '|', await page.textContent('#such-ergebnisse .titel'));
+    await page.fill('#suchfeld', '');
+    await page.click('.reiter button[data-ansicht=verlauf]');
+    await page.waitForTimeout(400);
+    console.log('Zeitleiste:', (await page.$$eval('.zeitpunkt', (items) => items.map((item) => item.textContent.replace(/\s+/g, ' ')))).join(' || '));
+    await page.screenshot({ path: '/tmp/tag-verlauf.png' });
     console.log('Fehler:', JSON.stringify(errors));
     await browser.close();
     server.close();

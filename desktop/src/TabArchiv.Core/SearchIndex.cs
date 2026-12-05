@@ -493,11 +493,16 @@ public sealed class SearchIndex : IDisposable
 
         var urlId = QueryLong("SELECT id FROM urls WHERE url = $url", ("$url", url))!.Value;
 
+        // Tags (unter Tag gespeicherte Tabs) sind wie der Titel durchsuchbar.
+        var tagNames = QueryStrings(
+            "SELECT DISTINCT s.label FROM tabs t JOIN snapshots s ON s.path = t.snapshot_path WHERE t.url = $url AND s.reason = 'tag' AND s.label <> ''",
+            ("$url", url));
+
         Execute(
             "INSERT INTO search(rowid, url, title, body) VALUES ($id, $url, $title, $body)",
             ("$id", urlId),
             ("$url", TextNormalizer.Normalize(url)),
-            ("$title", TextNormalizer.Normalize(title)),
+            ("$title", TextNormalizer.Normalize(title + " " + string.Join(" ", tagNames))),
             ("$body", TextNormalizer.Normalize(pageText)));
     }
 
@@ -561,7 +566,7 @@ public sealed class SearchIndex : IDisposable
     private string? FindPreviousSnapshotPathUnlocked(SnapshotSummary summary)
     {
         var previous = QueryStrings(
-            "SELECT path FROM snapshots WHERE machine = $machine AND time < $time ORDER BY time DESC LIMIT 1",
+            "SELECT path FROM snapshots WHERE machine = $machine AND time < $time AND reason <> 'tag' ORDER BY time DESC LIMIT 1",
             ("$machine", summary.Machine),
             ("$time", summary.Time));
 

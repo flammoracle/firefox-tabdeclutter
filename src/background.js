@@ -71,6 +71,70 @@ async function takeSnapshot(reason) {
     };
 }
 
+// ------ Unter Tag speichern
+
+/**
+ * Speichert die angegebenen Tabs als eigenen Schnappschuss mit dem Tag
+ * als Bezeichnung. Er ist markiert (wird nie ausgeduennt) und zaehlt
+ * nicht als Gesamtstand fuer den Vergleich.
+ * @returns {Promise<number>} Id des Tag-Schnappschusses
+ */
+async function saveTabsUnderTag(tagName, tabIds) {
+    const settings = await TabArchivSettings.load();
+    const wantedIds = new Set(tabIds);
+    const allWindows = await browser.windows.getAll({ populate: true, windowTypes: ["normal"] });
+    const windowEntries = [];
+    let tabCount = 0;
+
+    for (const browserWindow of allWindows) {
+        const tabEntries = browserWindow.tabs
+            .filter((tab) => wantedIds.has(tab.id))
+            .map((tab) => ({
+                url: tab.url,
+                title: tab.title || tab.url,
+                pinned: false,
+                favIconUrl: (tab.favIconUrl || "").length > 4096 ? "" : (tab.favIconUrl || ""),
+                lastAccessed: tab.lastAccessed || 0
+            }));
+
+        if (tabEntries.length === 0) {
+            continue;
+        }
+
+        tabCount += tabEntries.length;
+        windowEntries.push({ focused: false, incognito: browserWindow.incognito, tabs: tabEntries });
+    }
+
+    if (tabCount === 0) {
+        return 0;
+    }
+
+    const tagSnapshot = {
+        time: Date.now(),
+        lastSeen: Date.now(),
+        windowCount: windowEntries.length,
+        tabCount: tabCount,
+        windows: windowEntries,
+        fingerprint: TabArchivSnapshot.buildFingerprint(windowEntries) + "-tag",
+        label: tagName,
+        note: "",
+        pinnedByUser: true,
+        kind: "tag",
+        reason: "tag",
+        addedCount: 0,
+        removedCount: 0
+    };
+
+    const newId = await TabArchivDb.addSnapshot(tagSnapshot);
+
+    if (settings.useDesktopApp) {
+        tagSnapshot.id = newId;
+        TabArchivDesktop.sendSnapshot(tagSnapshot);
+    }
+
+    return newId;
+}
+
 // ------ Ausduennen
 
 /**
@@ -242,6 +306,10 @@ browser.runtime.onMessage.addListener((message) => {
 
     if (message.type === "thin-out-now") {
         return thinOutOldSnapshots();
+    }
+
+    if (message.type === "save-tag") {
+        return saveTabsUnderTag(message.tag, message.tabIds);
     }
 
     if (message.type === "desktop-status") {

@@ -15,6 +15,7 @@ const pageState = {
 };
 
 const REASON_TEXTS = {
+    tag: "unter Tag gespeichert",
     manuell: "per Hand",
     takt: "automatisch",
     aenderung: "nach Änderung",
@@ -194,7 +195,11 @@ function renderTimeline() {
             summary.removedCount ? createElement("span", { className: "minus", text: "−" + summary.removedCount }) : null
         ]);
 
-        const descriptionText = summary.label || REASON_TEXTS[summary.reason] || (summary.imported ? "importiert" : "");
+        let descriptionText = summary.label || REASON_TEXTS[summary.reason] || (summary.imported ? "importiert" : "");
+
+        if (summary.kind === "tag") {
+            descriptionText = "Tag: " + summary.label;
+        }
 
         const item = createElement("li", {
             className: "zeitpunkt" + (summary.id === pageState.selectedSnapshotId ? " gewaehlt" : ""),
@@ -226,11 +231,18 @@ function renderTimeline() {
 function findPreviousSummary(snapshotId) {
     const position = pageState.snapshotSummaries.findIndex((summary) => summary.id === snapshotId);
 
-    if (position < 0 || position + 1 >= pageState.snapshotSummaries.length) {
+    if (position < 0 || pageState.snapshotSummaries[position].kind === "tag") {
         return null;
     }
 
-    return pageState.snapshotSummaries[position + 1];
+    // Tag-Schnappschuesse sind kein Gesamtstand, beim Vergleich ueberspringen.
+    for (let i = position + 1; i < pageState.snapshotSummaries.length; i++) {
+        if (pageState.snapshotSummaries[i].kind !== "tag") {
+            return pageState.snapshotSummaries[i];
+        }
+    }
+
+    return null;
 }
 
 async function selectSnapshot(snapshotId) {
@@ -529,6 +541,10 @@ async function runSearch() {
             badges.push(createElement("span", { className: "abzeichen", text: "offen" }));
         }
 
+        for (const tagName of urlEntry.tags || []) {
+            badges.push(createElement("span", { className: "abzeichen", text: "Tag: " + tagName }));
+        }
+
         return buildTabRow(urlEntry, {
             withoutCheckbox: true,
             badges: badges,
@@ -782,6 +798,81 @@ async function closeDuplicateTabs() {
     await closeTabsSafely(duplicateIds);
 }
 
+/**
+ * Fuellt die Vorschlagsliste mit den schon benutzten Tags.
+ */
+async function fillTagSuggestions() {
+    const summaries = await TabArchivDb.listSnapshots(true);
+    const tagNames = new Set(summaries.filter((summary) => summary.kind === "tag").map((summary) => summary.label));
+    const tagList = document.getElementById("tag-liste");
+
+    tagList.replaceChildren(...Array.from(tagNames).sort().map((tagName) => createElement("option", { attributes: { value: tagName } })));
+}
+
+/**
+ * Speichert die angekreuzten Tabs (oder, wenn keiner angekreuzt ist, alle
+ * Filtertreffer) unter dem eingegebenen Tag und schliesst sie.
+ */
+async function saveTabsUnderTagAndClose() {
+    const tagName = document.getElementById("offen-tag").value.trim();
+
+    if (tagName === "") {
+        showMessage("Erst einen Tag eingeben.");
+        return;
+    }
+
+    const allTabs = await browser.tabs.query({ windowType: "normal" });
+    const checkedIds = Array.from(document.querySelectorAll("#offen-liste input[type=checkbox]:checked"))
+        .map((checkbox) => checkbox.tabId)
+        .filter((tabId) => tabId !== undefined);
+
+    let chosenTabs;
+
+    if (checkedIds.length > 0) {
+        const checkedSet = new Set(checkedIds);
+        chosenTabs = allTabs.filter((tab) => checkedSet.has(tab.id));
+    } else {
+        chosenTabs = await filterOpenTabs(allTabs);
+
+        if (chosenTabs === null) {
+            showMessage("Tabs ankreuzen oder oben einen Filter eingeben.");
+            return;
+        }
+    }
+
+    const ownUrl = browser.runtime.getURL("");
+    const pinnedCount = chosenTabs.filter((tab) => tab.pinned).length;
+    const closableTabs = chosenTabs.filter((tab) => !tab.pinned && !tab.url.startsWith(ownUrl));
+
+    if (closableTabs.length === 0) {
+        showMessage("Keine passenden Tabs gefunden.");
+        return;
+    }
+
+    if (!window.confirm(closableTabs.length + " Tabs unter \"" + tagName + "\" speichern und schließen?")) {
+        return;
+    }
+
+    const tabIds = closableTabs.map((tab) => tab.id);
+    const tagSnapshotId = await browser.runtime.sendMessage({ type: "save-tag", tag: tagName, tabIds: tabIds });
+
+    if (!tagSnapshotId) {
+        showMessage("Speichern hat nicht geklappt, es wurde nichts geschlossen.");
+        return;
+    }
+
+    await closeTabsSafely(tabIds);
+    await fillTagSuggestions();
+
+    let text = closableTabs.length + " Tabs unter \"" + tagName + "\" gespeichert und geschlossen. Wiederfinden: Verlauf oder Suche nach dem Tag.";
+
+    if (pinnedCount > 0) {
+        text += " " + pinnedCount + " angeheftete bleiben offen.";
+    }
+
+    showMessage(text);
+}
+
 // ------ Einstellungen
 
 async function loadSettingsForm() {
@@ -1029,6 +1120,8 @@ function wireUpPage() {
     });
 
     document.getElementById("offen-treffer-schliessen").addEventListener("click", closeFilteredTabs);
+    document.getElementById("offen-tag-speichern").addEventListener("click", saveTabsUnderTagAndClose);
+    fillTagSuggestions();
     document.getElementById("offen-doppelte-schliessen").addEventListener("click", closeDuplicateTabs);
     document.getElementById("offen-auswahl-schliessen").addEventListener("click", () => {
         const checkedBoxes = Array.from(document.querySelectorAll("#offen-liste input[type=checkbox]:checked"));

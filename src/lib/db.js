@@ -122,8 +122,11 @@ const TabArchivDb = (() => {
 
                 const existingEntry = await requestToPromise(urlStore.get(tab.url));
 
+                const tagNames = snapshot.kind === "tag" && snapshot.label ? [snapshot.label] : [];
+
                 if (existingEntry === undefined) {
                     urlStore.put({
+                        tags: tagNames,
                         url: tab.url,
                         title: tab.title,
                         favIconUrl: tab.favIconUrl || "",
@@ -138,6 +141,7 @@ const TabArchivDb = (() => {
                     existingEntry.lastSeen = snapshot.time;
                     existingEntry.snapshotCount += 1;
                     existingEntry.lastSnapshotId = newId;
+                    existingEntry.tags = Array.from(new Set((existingEntry.tags || []).concat(tagNames)));
                     urlStore.put(existingEntry);
                 }
             }
@@ -184,7 +188,8 @@ const TabArchivDb = (() => {
     }
 
     /**
-     * Liefert den juengsten Schnappschuss oder null.
+     * Liefert den juengsten normalen Schnappschuss oder null. Unter einem
+     * Tag gespeicherte Tabs sind kein Gesamtstand und zaehlen hier nicht.
      */
     async function getLatestSnapshot() {
         const database = await openDatabase();
@@ -196,7 +201,18 @@ const TabArchivDb = (() => {
 
             cursorRequest.onsuccess = () => {
                 const cursor = cursorRequest.result;
-                resolve(cursor ? cursor.value : null);
+
+                if (cursor === null) {
+                    resolve(null);
+                    return;
+                }
+
+                if (cursor.value.kind === "tag") {
+                    cursor.continue();
+                    return;
+                }
+
+                resolve(cursor.value);
             };
             cursorRequest.onerror = () => {
                 reject(cursorRequest.error);

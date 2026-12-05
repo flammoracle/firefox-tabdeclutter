@@ -117,7 +117,8 @@ const TabArchivSearch = (() => {
         const newestTime = urlEntries.reduce((maximum, entry) => Math.max(maximum, entry.lastSeen), 0);
 
         for (const urlEntry of urlEntries) {
-            const normalizedTitle = normalizeText(urlEntry.title);
+            // Tags zaehlen wie der Titel, so findet "elektronik" alles unter diesem Tag.
+            const normalizedTitle = normalizeText(urlEntry.title + " " + (urlEntry.tags || []).join(" "));
             const normalizedUrl = normalizeText(urlEntry.url);
             const host = normalizeText(hostOf(urlEntry.url));
 

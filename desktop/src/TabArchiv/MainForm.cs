@@ -333,7 +333,9 @@ internal sealed class MainForm : Form
 
             var changeText = (summary.AddedCount > 0 ? "+" + summary.AddedCount + " " : "") + (summary.RemovedCount > 0 ? "−" + summary.RemovedCount : "");
             var isMarked = summary.PinnedByUser || summary.Label != "" || summary.Note != "";
-            var description = summary.Label != "" ? summary.Label : ReasonTexts.GetValueOrDefault(summary.Reason, summary.Reason);
+            var description = summary.Reason == "tag"
+                ? "Tag: " + summary.Label
+                : summary.Label != "" ? summary.Label : ReasonTexts.GetValueOrDefault(summary.Reason, summary.Reason);
 
             var item = new ListViewItem(summary.LocalTime.ToString("HH:mm"), group)
             {
