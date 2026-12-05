@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { width: 320px; margin: 0; padding: 12px; font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
+    input { width: 100%; box-sizing: border-box; padding: 7px 10px; border: 1px solid #ccd; border-radius: 6px; font: inherit; }
+    button { width: 100%; margin-top: 8px; padding: 7px; border-radius: 6px; border: 1px solid #ccd; background: #fff; cursor: pointer; font: inherit; }
+    button.haupt { background: #2b5797; border-color: #2b5797; color: #fff; }
+    #stand { color: #667; font-size: 12px; margin-top: 10px; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #24272e; color: #e6e8ec; }
+      input, button { background: #1b1d22; color: inherit; border-color: #444; }
+      #stand { color: #9aa1ad; }
+    }
+  </style>
+</head>
+<body>
+  <input id="suche" type="search" placeholder="Suchen … (Enter)" autofocus>
+  <button id="schnappschuss" class="haupt">Schnappschuss jetzt</button>
+  <button id="verwaltung">Verlauf und Verwaltung öffnen</button>
+  <div id="stand"></div>
+  <script src="lib/db.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

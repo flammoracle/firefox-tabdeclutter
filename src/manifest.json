@@ -1,0 +1,63 @@
+{
+  "manifest_version": 3,
+  "name": "Tab-Archiv",
+  "version": "0.1.0",
+  "description": "Sichert alle offenen Firefox-Fenster und -Tabs als Schnappschuss, zeigt einen Verlauf und macht alles durchsuchbar. Alles bleibt lokal.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "tab-archiv@flammoracle",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "permissions": [
+    "tabs",
+    "storage",
+    "unlimitedStorage",
+    "alarms",
+    "scripting",
+    "downloads",
+    "nativeMessaging"
+  ],
+  "optional_host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "scripts": [
+      "lib/db.js",
+      "lib/snapshot.js",
+      "lib/pagetext.js",
+      "lib/desktop.js",
+      "background.js"
+    ]
+  },
+  "action": {
+    "default_title": "Tab-Archiv",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon.svg",
+      "32": "icons/icon.svg"
+    }
+  },
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg"
+  },
+  "commands": {
+    "schnappschuss-jetzt": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Y"
+      },
+      "description": "Sofort einen Schnappschuss aller Tabs speichern"
+    },
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+U"
+      }
+    }
+  }
+}

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Tab-Archiv</title>
+  <link rel="icon" href="icons/icon.svg">
+  <link rel="stylesheet" href="manager.css">
+</head>
+<body>
+  <header class="kopf">
+    <div class="marke"><img src="icons/icon.svg" alt=""> Tab-Archiv</div>
+    <input id="suchfeld" type="search" placeholder="Stichworte suchen … (z. B. rezept &quot;sauerteig&quot; -youtube site:chefkoch.de)" autocomplete="off">
+    <nav class="reiter">
+      <button data-ansicht="verlauf" class="aktiv">Verlauf</button>
+      <button data-ansicht="offen">Jetzt offen</button>
+      <button data-ansicht="einstellungen">Einstellungen</button>
+    </nav>
+    <button id="knopf-schnappschuss" class="haupt">Schnappschuss jetzt</button>
+  </header>
+
+  <div id="meldung" class="meldung" hidden></div>
+
+  <!-- ====== Verlauf ====== -->
+  <main id="ansicht-verlauf" class="ansicht zweispaltig">
+    <aside class="zeitleiste">
+      <div class="zeitleiste-filter">
+        <label><input type="checkbox" id="nur-markierte"> nur markierte / mit Notiz</label>
+      </div>
+      <ol id="zeitleiste-liste"></ol>
+    </aside>
+    <section id="schnappschuss-detail" class="detail">
+      <p class="leer">Links einen Schnappschuss auswählen.</p>
+    </section>
+  </main>
+
+  <!-- ====== Suche ====== -->
+  <main id="ansicht-suche" class="ansicht" hidden>
+    <div class="such-kopf">
+      <span id="such-anzahl"></span>
+      <label><input type="checkbox" id="such-nur-geschlossen"> nur Tabs, die nicht mehr offen sind</label>
+      <button id="such-alle-oeffnen">Alle Treffer öffnen</button>
+    </div>
+    <ol id="such-ergebnisse" class="tabliste"></ol>
+  </main>
+
+  <!-- ====== Jetzt offen ====== -->
+  <main id="ansicht-offen" class="ansicht" hidden>
+    <div class="such-kopf">
+      <span id="offen-anzahl"></span>
+      <button id="offen-doppelte-schliessen">Doppelte Tabs schließen</button>
+      <button id="offen-auswahl-schliessen">Auswahl schließen</button>
+      <label>Gruppieren: <select id="offen-gruppierung">
+        <option value="fenster">nach Fenster</option>
+        <option value="website">nach Website</option>
+      </select></label>
+    </div>
+    <div id="offen-liste"></div>
+  </main>
+
+  <!-- ====== Einstellungen ====== -->
+  <main id="ansicht-einstellungen" class="ansicht" hidden>
+    <form id="einstellungen-formular" class="formular">
+      <h2>Automatisch sichern</h2>
+      <label>Schnappschuss alle <input type="number" name="autoIntervalMinutes" min="0" max="1440"> Minuten (0 = aus)</label>
+      <label><input type="checkbox" name="snapshotOnChange"> Auch nach Änderungen an Tabs sichern, nach
+        <input type="number" name="changeDelaySeconds" min="30" max="3600"> Sekunden Ruhe</label>
+      <label><input type="checkbox" name="includePrivate"> Private Fenster mitsichern (dafür muss die Erweiterung in privaten Fenstern erlaubt sein)</label>
+
+      <h2>Verlauf aufräumen</h2>
+      <label>Automatische Schnappschüsse nach <input type="number" name="thinOutAfterDays" min="0" max="3650"> Tagen auf einen pro Tag ausdünnen (0 = nie).
+        Markierte und solche mit Notiz bleiben immer. Die Suche findet weiterhin jede Adresse.</label>
+
+      <h2>Seitentext durchsuchbar machen</h2>
+      <label><input type="checkbox" name="indexPageText"> Text geladener Seiten lesen und lokal speichern</label>
+      <p class="hinweis">Dafür fragt Firefox einmal nach dem Zugriff auf alle Websites. Der Text bleibt nur hier auf dem Rechner.
+        Schlafende (nicht geladene) Tabs können nicht gelesen werden.</p>
+      <label>Höchstens <input type="number" name="maxPageTextLength" min="1000" max="500000" step="1000"> Zeichen je Seite</label>
+
+      <div class="knopfreihe">
+        <button type="submit" class="haupt">Speichern</button>
+        <button type="button" id="knopf-seiten-lesen">Offene Seiten jetzt lesen</button>
+        <button type="button" id="knopf-ausduennen">Jetzt ausdünnen</button>
+      </div>
+
+      <h2>Desktop-App</h2>
+      <label><input type="checkbox" name="useDesktopApp"> Schnappschüsse und Seitentexte an TabArchiv.exe schicken (Ablage im Datenordner)</label>
+      <p id="desktop-status" class="hinweis"></p>
+
+      <h2>Sichern und Übertragen</h2>
+      <p class="hinweis">Der Export enthält alle Schnappschüsse und Seitentexte als JSON-Datei. Ein Import fügt hinzu und überspringt schon Vorhandenes.</p>
+      <div class="knopfreihe">
+        <button type="button" id="knopf-export">Export als Datei</button>
+        <button type="button" id="knopf-export-html">Letzten Stand als Lesezeichen-HTML</button>
+        <label class="dateiknopf">Import … <input type="file" id="import-datei" accept=".json,application/json" hidden></label>
+      </div>
+      <p id="statistik" class="hinweis"></p>
+    </form>
+  </main>
+
+  <script src="lib/db.js"></script>
+  <script src="lib/snapshot.js"></script>
+  <script src="lib/pagetext.js"></script>
+  <script src="lib/search.js"></script>
+  <script src="manager.js"></script>
+</body>
+</html>

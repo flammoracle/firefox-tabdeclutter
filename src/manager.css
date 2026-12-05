@@ -1,0 +1,174 @@
+/* ===== Tab-Archiv - Verwaltungsseite ===== */
+
+:root {
+  --hintergrund: #f4f5f7;
+  --flaeche: #ffffff;
+  --text: #1f2430;
+  --leise: #6b7280;
+  --linie: #dde1e7;
+  --akzent: #2b5797;
+  --akzent-hell: #e6eefb;
+  --neu: #1a7f37;
+  --weg: #b42318;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --hintergrund: #1b1d22;
+    --flaeche: #24272e;
+    --text: #e6e8ec;
+    --leise: #9aa1ad;
+    --linie: #363a44;
+    --akzent: #6d9eeb;
+    --akzent-hell: #2a3550;
+    --neu: #4ac26b;
+    --weg: #f47067;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font: 14px/1.45 system-ui, "Segoe UI", sans-serif;
+  background: var(--hintergrund);
+  color: var(--text);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+button, select, input { font: inherit; color: inherit; }
+
+button, .dateiknopf {
+  background: var(--flaeche);
+  border: 1px solid var(--linie);
+  border-radius: 6px;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+button:hover, .dateiknopf:hover { border-color: var(--akzent); }
+button.haupt { background: var(--akzent); border-color: var(--akzent); color: #fff; }
+button.gefahr:hover { border-color: var(--weg); color: var(--weg); }
+
+/* ----- Kopf ----- */
+.kopf {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  background: var(--flaeche);
+  border-bottom: 1px solid var(--linie);
+}
+.marke { display: flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
+.marke img { width: 24px; height: 24px; }
+#suchfeld {
+  flex: 1;
+  padding: 7px 12px;
+  border: 1px solid var(--linie);
+  border-radius: 8px;
+  background: var(--hintergrund);
+}
+.reiter { display: flex; gap: 4px; }
+.reiter button { border-color: transparent; }
+.reiter button.aktiv { background: var(--akzent-hell); border-color: var(--akzent); }
+
+.meldung {
+  margin: 8px 16px 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--akzent-hell);
+  border: 1px solid var(--akzent);
+}
+
+/* ----- Ansichten ----- */
+.ansicht { flex: 1; overflow: auto; padding: 12px 16px; }
+.ansicht[hidden] { display: none; }
+.zweispaltig { display: grid; grid-template-columns: 340px 1fr; gap: 16px; overflow: hidden; }
+.zeitleiste, .detail { overflow: auto; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; }
+.detail { padding: 12px 16px; }
+.leer { color: var(--leise); }
+
+/* ----- Zeitleiste ----- */
+.zeitleiste-filter { padding: 8px 12px; border-bottom: 1px solid var(--linie); color: var(--leise); }
+#zeitleiste-liste { list-style: none; margin: 0; padding: 0; }
+.tag-kopf {
+  position: sticky; top: 0;
+  background: var(--hintergrund);
+  padding: 4px 12px;
+  font-weight: 600;
+  color: var(--leise);
+  border-bottom: 1px solid var(--linie);
+}
+.zeitpunkt {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--linie);
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  gap: 6px;
+  align-items: baseline;
+}
+.zeitpunkt:hover { background: var(--akzent-hell); }
+.zeitpunkt.gewaehlt { background: var(--akzent-hell); box-shadow: inset 3px 0 0 var(--akzent); }
+.zeitpunkt .uhrzeit { font-variant-numeric: tabular-nums; font-weight: 600; }
+.zeitpunkt .bezeichnung { color: var(--akzent); }
+.zeitpunkt .zahlen { color: var(--leise); font-size: 12px; white-space: nowrap; }
+.plus { color: var(--neu); }
+.minus { color: var(--weg); }
+.stern { color: #d49a00; }
+
+/* ----- Detail ----- */
+.detail-kopf { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.detail-kopf h2 { margin: 0 12px 0 0; font-size: 18px; }
+.detail-felder { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-bottom: 12px; }
+.detail-felder input { width: 100%; padding: 5px 8px; border: 1px solid var(--linie); border-radius: 6px; background: var(--hintergrund); }
+.fenster { margin: 14px 0; }
+.fenster h3 { display: flex; align-items: center; gap: 10px; font-size: 14px; margin: 0 0 6px; }
+.unterschiede { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.unterschiede h3 { font-size: 14px; }
+
+/* ----- Tab-Listen ----- */
+.tabliste { list-style: none; margin: 0; padding: 0; }
+.tabzeile {
+  display: grid;
+  grid-template-columns: 20px 18px 1fr auto;
+  gap: 8px;
+  align-items: start;
+  padding: 5px 6px;
+  border-radius: 6px;
+}
+.tabzeile:hover { background: var(--akzent-hell); }
+.tabzeile img { width: 16px; height: 16px; margin-top: 2px; }
+.tabzeile .titel { font-weight: 500; word-break: break-word; }
+.tabzeile .titel a { color: inherit; text-decoration: none; }
+.tabzeile .titel a:hover { text-decoration: underline; }
+.tabzeile .adresse { color: var(--leise); font-size: 12px; word-break: break-all; }
+.tabzeile .ausschnitt { font-size: 12px; margin-top: 2px; }
+.tabzeile .ausschnitt mark { background: #ffe58a; color: #000; border-radius: 2px; }
+.tabzeile .infos { color: var(--leise); font-size: 12px; text-align: right; white-space: nowrap; }
+.abzeichen {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 11px;
+  background: var(--akzent-hell);
+  color: var(--akzent);
+  margin-left: 4px;
+}
+.abzeichen.doppelt { background: #fde2e1; color: var(--weg); }
+.tabzeile .aktionen button { padding: 1px 8px; font-size: 12px; }
+
+.such-kopf { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+#such-ergebnisse, #offen-liste { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; padding: 8px; }
+.gruppe h3 { font-size: 14px; margin: 10px 6px 4px; }
+
+/* ----- Formular ----- */
+.formular { max-width: 760px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; padding: 8px 20px 20px; }
+.formular h2 { font-size: 16px; margin: 18px 0 8px; }
+.formular label { display: block; margin: 6px 0; }
+.formular input[type=number] { width: 80px; padding: 2px 6px; }
+.hinweis { color: var(--leise); font-size: 13px; }
+.knopfreihe { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+.dateiknopf { display: inline-block !important; margin: 0 !important; }
