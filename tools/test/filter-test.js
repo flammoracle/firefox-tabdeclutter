@@ -64,7 +64,17 @@ const server = http.createServer((request, response) => {
     await page.click('.reiter button[data-ansicht=verlauf]');
     await page.waitForTimeout(400);
     console.log('Zeitleiste:', (await page.$$eval('.zeitpunkt', (items) => items.map((item) => item.textContent.replace(/\s+/g, ' ')))).join(' || '));
+    console.log('Verlauf-Tagfilter:', (await page.$$eval('#verlauf-tag option', (options) => options.map((option) => option.textContent))).join(' | '));
+    await page.selectOption('#verlauf-tag', 'Elektronik');
+    await page.waitForTimeout(200);
+    console.log('Zeitleiste gefiltert:', (await page.$$eval('.zeitpunkt', (items) => items.map((item) => item.textContent.replace(/\s+/g, ' ')))).join(' || '));
     await page.screenshot({ path: '/tmp/tag-verlauf.png' });
+    await page.click('.reiter button[data-ansicht=offen]');
+    await page.waitForTimeout(300);
+    console.log('Tag-Dropdown:', (await page.$$eval('#tag-auswahl option', (options) => options.map((option) => option.textContent))).join(' | '));
+    await page.selectOption('#tag-auswahl', 'Elektronik');
+    console.log('Feld nach Auswahl:', await page.inputValue('#offen-tag'));
+    await page.screenshot({ path: '/tmp/tag-offen.png' });
     console.log('Fehler:', JSON.stringify(errors));
     await browser.close();
     server.close();

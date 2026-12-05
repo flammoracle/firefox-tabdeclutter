@@ -160,6 +160,7 @@ function switchView(viewName) {
 
 async function refreshTimeline() {
     pageState.snapshotSummaries = await TabArchivDb.listSnapshots(true);
+    await fillTagSuggestions();
     renderTimeline();
 
     if (pageState.selectedSnapshotId === null && pageState.snapshotSummaries.length > 0) {
@@ -170,6 +171,7 @@ async function refreshTimeline() {
 function renderTimeline() {
     const timelineList = document.getElementById("zeitleiste-liste");
     const onlyMarked = document.getElementById("nur-markierte").checked;
+    const tagFilter = document.getElementById("verlauf-tag").value;
 
     timelineList.replaceChildren();
 
@@ -179,6 +181,14 @@ function renderTimeline() {
         const isMarked = summary.pinnedByUser || summary.label || summary.note;
 
         if (onlyMarked && !isMarked) {
+            continue;
+        }
+
+        if (tagFilter === "*" && summary.kind !== "tag") {
+            continue;
+        }
+
+        if (tagFilter !== "" && tagFilter !== "*" && (summary.kind !== "tag" || summary.label !== tagFilter)) {
             continue;
         }
 
@@ -803,10 +813,34 @@ async function closeDuplicateTabs() {
  */
 async function fillTagSuggestions() {
     const summaries = await TabArchivDb.listSnapshots(true);
-    const tagNames = new Set(summaries.filter((summary) => summary.kind === "tag").map((summary) => summary.label));
-    const tagList = document.getElementById("tag-liste");
+    const tagCounts = new Map();
 
-    tagList.replaceChildren(...Array.from(tagNames).sort().map((tagName) => createElement("option", { attributes: { value: tagName } })));
+    for (const summary of summaries) {
+        if (summary.kind === "tag" && summary.label) {
+            tagCounts.set(summary.label, (tagCounts.get(summary.label) || 0) + summary.tabCount);
+        }
+    }
+
+    const sortedTags = Array.from(tagCounts.keys()).sort((left, right) => left.localeCompare(right, "de"));
+
+    // Dropdown beim Speichern
+    const tagSelect = document.getElementById("tag-auswahl");
+    tagSelect.replaceChildren(
+        createElement("option", { text: sortedTags.length > 0 ? "– vorhandener Tag –" : "– noch keine Tags –", attributes: { value: "" } }),
+        ...sortedTags.map((tagName) => createElement("option", { text: tagName + " (" + tagCounts.get(tagName) + ")", attributes: { value: tagName } })));
+
+    // Filter im Verlauf, Auswahl behalten
+    const historySelect = document.getElementById("verlauf-tag");
+    const previousValue = historySelect.value;
+    historySelect.replaceChildren(
+        createElement("option", { text: "Alle Einträge", attributes: { value: "" } }),
+        createElement("option", { text: "Nur Tags", attributes: { value: "*" } }),
+        ...sortedTags.map((tagName) => createElement("option", { text: "Tag: " + tagName, attributes: { value: tagName } })));
+    historySelect.value = previousValue;
+
+    if (historySelect.value !== previousValue) {
+        historySelect.value = "";
+    }
 }
 
 /**
@@ -1109,6 +1143,13 @@ function wireUpPage() {
     });
 
     document.getElementById("nur-markierte").addEventListener("change", renderTimeline);
+    document.getElementById("verlauf-tag").addEventListener("change", renderTimeline);
+
+    document.getElementById("tag-auswahl").addEventListener("change", (event) => {
+        if (event.target.value !== "") {
+            document.getElementById("offen-tag").value = event.target.value;
+        }
+    });
 
     document.getElementById("offen-gruppierung").addEventListener("change", renderOpenTabs);
 

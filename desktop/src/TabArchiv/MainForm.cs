@@ -25,6 +25,7 @@ internal sealed class MainForm : Form
     // ------ Bedienelemente
     private readonly TextBox _searchBox = new() { PlaceholderText = "Stichworte … z. B. rezept \"sauerteig\" -youtube site:chefkoch.de", Dock = DockStyle.Fill };
     private readonly ComboBox _machineBox = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
+    private readonly ComboBox _tagBox = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
     private readonly CheckBox _onlyMarkedBox = new() { Text = "nur markierte", AutoSize = true };
     private readonly TabControl _pages = new() { Dock = DockStyle.Fill };
     private readonly TabPage _historyPage = new("Verlauf");
@@ -104,17 +105,19 @@ internal sealed class MainForm : Form
         var refreshButton = new Button { Text = "Neu einlesen", AutoSize = true };
         refreshButton.Click += async (_, _) => await RefreshIndexAsync(showMessage: true);
 
-        var topBar = new TableLayoutPanel { Dock = DockStyle.Top, Height = 38, ColumnCount = 5, Padding = new Padding(6, 6, 6, 0) };
+        var topBar = new TableLayoutPanel { Dock = DockStyle.Top, Height = 38, ColumnCount = 6, Padding = new Padding(6, 6, 6, 0) };
         topBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        topBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         topBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         topBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         topBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         topBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         topBar.Controls.Add(_searchBox, 0, 0);
         topBar.Controls.Add(_machineBox, 1, 0);
-        topBar.Controls.Add(_onlyMarkedBox, 2, 0);
-        topBar.Controls.Add(refreshButton, 3, 0);
-        topBar.Controls.Add(settingsButton, 4, 0);
+        topBar.Controls.Add(_tagBox, 2, 0);
+        topBar.Controls.Add(_onlyMarkedBox, 3, 0);
+        topBar.Controls.Add(refreshButton, 4, 0);
+        topBar.Controls.Add(settingsButton, 5, 0);
 
         // ------ Verlauf
         _snapshotList.Columns.Add("Zeit", 70);
@@ -222,6 +225,12 @@ internal sealed class MainForm : Form
 
         _onlyMarkedBox.CheckedChanged += (_, _) => FillTimeline();
 
+        _tagBox.SelectedIndexChanged += (_, _) =>
+        {
+            _pages.SelectedTab = _historyPage;
+            FillTimeline();
+        };
+
         _snapshotList.SelectedIndexChanged += (_, _) =>
         {
             if (_snapshotList.SelectedItems.Count == 1 && _snapshotList.SelectedItems[0].Tag is SnapshotSummary summary)
@@ -277,6 +286,7 @@ internal sealed class MainForm : Form
         if (changedCount > 0 || showMessage || _machineBox.Items.Count == 0)
         {
             FillMachineBox();
+            FillTagBox();
             FillTimeline();
             RunSearch();
         }
@@ -303,6 +313,47 @@ internal sealed class MainForm : Form
         _machineBox.EndUpdate();
     }
 
+    /// <summary>
+    /// Eintrag in der Tag-Auswahl; Tag ist null fuer "alle", "*" fuer "nur Tags".
+    /// </summary>
+    private sealed record TagChoice(string Text, string? Tag)
+    {
+        public override string ToString()
+        {
+            return Text;
+        }
+    }
+
+    private void FillTagBox()
+    {
+        var previousTag = (_tagBox.SelectedItem as TagChoice)?.Tag;
+
+        _tagBox.BeginUpdate();
+        _tagBox.Items.Clear();
+        _tagBox.Items.Add(new TagChoice("Alle Einträge", null));
+        _tagBox.Items.Add(new TagChoice("Nur Tags", "*"));
+
+        var selectionIndex = previousTag == "*" ? 1 : 0;
+
+        foreach (var (name, tabCount) in _index.ListTags())
+        {
+            if (name == previousTag)
+            {
+                selectionIndex = _tagBox.Items.Count;
+            }
+
+            _tagBox.Items.Add(new TagChoice("Tag: " + name + " (" + tabCount + ")", name));
+        }
+
+        _tagBox.SelectedIndex = selectionIndex;
+        _tagBox.EndUpdate();
+    }
+
+    private string? SelectedTag()
+    {
+        return (_tagBox.SelectedItem as TagChoice)?.Tag;
+    }
+
     private string? SelectedMachine()
     {
         return _machineBox.SelectedIndex <= 0 ? null : _machineBox.SelectedItem as string;
@@ -311,7 +362,7 @@ internal sealed class MainForm : Form
     private void FillTimeline()
     {
         var previousPath = _currentSummary?.Path;
-        var summaries = _index.ListSnapshots(SelectedMachine(), _onlyMarkedBox.Checked);
+        var summaries = _index.ListSnapshots(SelectedMachine(), _onlyMarkedBox.Checked, SelectedTag());
 
         _snapshotList.BeginUpdate();
         _snapshotList.Items.Clear();

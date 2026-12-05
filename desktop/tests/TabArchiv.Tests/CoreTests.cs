@@ -187,6 +187,11 @@ public sealed class CoreTests : IDisposable
         index.Refresh(store);
 
         Assert.Equal("https://www.youtube.com/watch?v=x", Assert.Single(index.Search("elektronik")).Url);
+        Assert.Equal(("Elektronik", 1), Assert.Single(index.ListTags()));
+        Assert.Single(index.ListSnapshots(tag: "*"));
+        Assert.Single(index.ListSnapshots(tag: "Elektronik"));
+        Assert.Empty(index.ListSnapshots(tag: "Urlaub"));
+        Assert.Equal(3, index.ListSnapshots().Count);
 
         var newest = index.ListSnapshots()[0];
         Assert.EndsWith("fp1000.json", index.FindPreviousSnapshotPath(newest));

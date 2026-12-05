@@ -101,11 +101,37 @@ public sealed class SearchIndex : IDisposable
         }
     }
 
-    public IReadOnlyList<SnapshotSummary> ListSnapshots(string? machine = null, bool onlyMarked = false)
+    public IReadOnlyList<SnapshotSummary> ListSnapshots(string? machine = null, bool onlyMarked = false, string? tag = null)
     {
         lock (_sync)
         {
-            return ListSnapshotsUnlocked(machine, onlyMarked);
+            return ListSnapshotsUnlocked(machine, onlyMarked, tag);
+        }
+    }
+
+    /// <summary>
+    /// Alle Tags mit der Zahl der darunter gespeicherten Tabs, alphabetisch.
+    /// </summary>
+    public IReadOnlyList<(string Name, int TabCount)> ListTags(string? machine = null)
+    {
+        lock (_sync)
+        {
+            using var command = _connection.CreateCommand();
+            command.CommandText = @"
+                SELECT label, SUM(tab_count) FROM snapshots
+                WHERE reason = 'tag' AND label <> '' AND ($machine IS NULL OR machine = $machine)
+                GROUP BY label ORDER BY label COLLATE NOCASE";
+            command.Parameters.AddWithValue("$machine", (object?)machine ?? DBNull.Value);
+
+            var tags = new List<(string Name, int TabCount)>();
+            using var reader = command.ExecuteReader();
+
+            while (reader.Read())
+            {
+                tags.Add((reader.GetString(0), reader.GetInt32(1)));
+            }
+
+            return tags;
         }
     }
 
@@ -525,7 +551,8 @@ public sealed class SearchIndex : IDisposable
     /// <summary>
     /// Zeitleiste, neueste zuerst.
     /// </summary>
-    private IReadOnlyList<SnapshotSummary> ListSnapshotsUnlocked(string? machine = null, bool onlyMarked = false)
+    /// <param name="tag">null = alle, "*" = nur Tag-Eintraege, sonst genau dieser Tag</param>
+    private IReadOnlyList<SnapshotSummary> ListSnapshotsUnlocked(string? machine = null, bool onlyMarked = false, string? tag = null)
     {
         using var command = _connection.CreateCommand();
         command.CommandText = @"
@@ -533,7 +560,9 @@ public sealed class SearchIndex : IDisposable
             FROM snapshots
             WHERE ($machine IS NULL OR machine = $machine)
               AND ($onlyMarked = 0 OR pinned = 1 OR label <> '' OR note <> '')
+              AND ($tag IS NULL OR ($tag = '*' AND reason = 'tag') OR (reason = 'tag' AND label = $tag))
             ORDER BY time DESC";
+        command.Parameters.AddWithValue("$tag", (object?)tag ?? DBNull.Value);
         command.Parameters.AddWithValue("$machine", (object?)machine ?? DBNull.Value);
         command.Parameters.AddWithValue("$onlyMarked", onlyMarked ? 1 : 0);
 

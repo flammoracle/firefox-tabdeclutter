@@ -25,6 +25,7 @@
     <aside class="zeitleiste">
       <div class="zeitleiste-filter">
         <label><input type="checkbox" id="nur-markierte"> nur markierte / mit Notiz</label>
+        <select id="verlauf-tag"><option value="">Alle Einträge</option><option value="*">Nur Tags</option></select>
       </div>
       <ol id="zeitleiste-liste"></ol>
     </aside>
@@ -51,8 +52,8 @@
       <span id="offen-filter-info" class="hinweis"></span>
     </div>
     <div class="such-kopf filter-zeile">
-      <input id="offen-tag" type="text" list="tag-liste" placeholder="Tag, z. B. Elektronik oder Urlaub 2027" autocomplete="off">
-      <datalist id="tag-liste"></datalist>
+      <select id="tag-auswahl" title="Vorhandenen Tag wählen"><option value="">– vorhandener Tag –</option></select>
+      <input id="offen-tag" type="text" placeholder="… oder neuen Tag eingeben" autocomplete="off">
       <button id="offen-tag-speichern" class="haupt">Unter Tag speichern und schließen</button>
       <span class="hinweis">nimmt die angekreuzten Tabs, sonst alle, die zum Filter passen</span>
     </div>

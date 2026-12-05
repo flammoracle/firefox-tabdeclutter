@@ -91,6 +91,8 @@ button.gefahr:hover { border-color: var(--weg); color: var(--weg); }
 .leer { color: var(--leise); }
 
 /* ----- Zeitleiste ----- */
+.zeitleiste-filter select { margin-top: 4px; width: 100%; }
+#tag-auswahl { padding: 5px 6px; border: 1px solid var(--linie); border-radius: 6px; background: var(--flaeche); }
 .zeitleiste-filter { padding: 8px 12px; border-bottom: 1px solid var(--linie); color: var(--leise); }
 #zeitleiste-liste { list-style: none; margin: 0; padding: 0; }
 .tag-kopf {
