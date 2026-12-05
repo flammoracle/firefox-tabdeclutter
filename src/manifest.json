@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Tab-Archiv",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "description": "Sichert alle offenen Firefox-Fenster und -Tabs als Schnappschuss, zeigt einen Verlauf und macht alles durchsuchbar. Alles bleibt lokal.",
   "browser_specific_settings": {
     "gecko": {

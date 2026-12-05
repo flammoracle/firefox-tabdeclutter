@@ -15,6 +15,7 @@ const pageState = {
 };
 
 const REASON_TEXTS = {
+    tag: "unter Tag gespeichert",
     manuell: "per Hand",
     takt: "automatisch",
     aenderung: "nach Änderung",
@@ -159,6 +160,7 @@ function switchView(viewName) {
 
 async function refreshTimeline() {
     pageState.snapshotSummaries = await TabArchivDb.listSnapshots(true);
+    await fillTagSuggestions();
     renderTimeline();
 
     if (pageState.selectedSnapshotId === null && pageState.snapshotSummaries.length > 0) {
@@ -169,6 +171,7 @@ async function refreshTimeline() {
 function renderTimeline() {
     const timelineList = document.getElementById("zeitleiste-liste");
     const onlyMarked = document.getElementById("nur-markierte").checked;
+    const tagFilter = document.getElementById("verlauf-tag").value;
 
     timelineList.replaceChildren();
 
@@ -178,6 +181,14 @@ function renderTimeline() {
         const isMarked = summary.pinnedByUser || summary.label || summary.note;
 
         if (onlyMarked && !isMarked) {
+            continue;
+        }
+
+        if (tagFilter === "*" && summary.kind !== "tag") {
+            continue;
+        }
+
+        if (tagFilter !== "" && tagFilter !== "*" && (summary.kind !== "tag" || summary.label !== tagFilter)) {
             continue;
         }
 
@@ -194,7 +205,11 @@ function renderTimeline() {
             summary.removedCount ? createElement("span", { className: "minus", text: "−" + summary.removedCount }) : null
         ]);
 
-        const descriptionText = summary.label || REASON_TEXTS[summary.reason] || (summary.imported ? "importiert" : "");
+        let descriptionText = summary.label || REASON_TEXTS[summary.reason] || (summary.imported ? "importiert" : "");
+
+        if (summary.kind === "tag") {
+            descriptionText = "Tag: " + summary.label;
+        }
 
         const item = createElement("li", {
             className: "zeitpunkt" + (summary.id === pageState.selectedSnapshotId ? " gewaehlt" : ""),
@@ -226,11 +241,18 @@ function renderTimeline() {
 function findPreviousSummary(snapshotId) {
     const position = pageState.snapshotSummaries.findIndex((summary) => summary.id === snapshotId);
 
-    if (position < 0 || position + 1 >= pageState.snapshotSummaries.length) {
+    if (position < 0 || pageState.snapshotSummaries[position].kind === "tag") {
         return null;
     }
 
-    return pageState.snapshotSummaries[position + 1];
+    // Tag-Schnappschuesse sind kein Gesamtstand, beim Vergleich ueberspringen.
+    for (let i = position + 1; i < pageState.snapshotSummaries.length; i++) {
+        if (pageState.snapshotSummaries[i].kind !== "tag") {
+            return pageState.snapshotSummaries[i];
+        }
+    }
+
+    return null;
 }
 
 async function selectSnapshot(snapshotId) {
@@ -529,6 +551,10 @@ async function runSearch() {
             badges.push(createElement("span", { className: "abzeichen", text: "offen" }));
         }
 
+        for (const tagName of urlEntry.tags || []) {
+            badges.push(createElement("span", { className: "abzeichen", text: "Tag: " + tagName }));
+        }
+
         return buildTabRow(urlEntry, {
             withoutCheckbox: true,
             badges: badges,
@@ -571,16 +597,95 @@ function urlWithoutFragment(url) {
     return url.split("#")[0];
 }
 
+/**
+ * Wendet den Filter aus "Jetzt offen" auf die offenen Tabs an. Gleiche
+ * Syntax wie die Suche: woerter, "phrase", -ausschliessen, site:.
+ * Gesucht wird in Titel, Adresse und - falls gelesen - im Seitentext.
+ * @returns {Promise<object[]|null>} passende Tabs, null = kein Filter
+ */
+async function filterOpenTabs(allTabs) {
+    const filterText = document.getElementById("offen-filter").value.trim();
+
+    if (filterText === "") {
+        return null;
+    }
+
+    const pageEntries = await TabArchivDb.listPages();
+    const pagesByUrl = new Map(pageEntries.map((pageEntry) => [pageEntry.url, pageEntry]));
+
+    // Die Suche arbeitet mit Adress-Eintraegen; je Adresse merken, welche Tabs dazu gehoeren.
+    const tabsByUrl = new Map();
+
+    for (const tab of allTabs) {
+        if (!tabsByUrl.has(tab.url)) {
+            tabsByUrl.set(tab.url, []);
+        }
+        tabsByUrl.get(tab.url).push(tab);
+    }
+
+    const urlEntries = Array.from(tabsByUrl.entries()).map(([url, tabs]) => ({
+        url: url,
+        title: tabs[0].title || "",
+        lastSeen: 0,
+        snapshotCount: 0
+    }));
+
+    const results = TabArchivSearch.search(filterText, urlEntries, pagesByUrl);
+    const matchingUrls = new Set(results.map((result) => result.urlEntry.url));
+
+    return allTabs.filter((tab) => matchingUrls.has(tab.url));
+}
+
+/**
+ * Schliesst alle Tabs, die zum Filter passen. Angeheftete Tabs und das
+ * Tab-Archiv selbst bleiben offen.
+ */
+async function closeFilteredTabs() {
+    const allTabs = await browser.tabs.query({ windowType: "normal" });
+    const matchingTabs = await filterOpenTabs(allTabs);
+
+    if (matchingTabs === null) {
+        showMessage("Erst oben einen Filter eingeben, z. B. youtube -diode -elefant");
+        return;
+    }
+
+    const ownUrl = browser.runtime.getURL("");
+    const closableTabs = matchingTabs.filter((tab) => !tab.pinned && !tab.url.startsWith(ownUrl));
+    const pinnedCount = matchingTabs.filter((tab) => tab.pinned).length;
+
+    if (closableTabs.length === 0) {
+        showMessage("Keine Tabs zum Schließen gefunden.");
+        return;
+    }
+
+    if (!window.confirm(closableTabs.length + " Tabs schließen? Vorher wird ein Schnappschuss gesichert.")) {
+        return;
+    }
+
+    await closeTabsSafely(closableTabs.map((tab) => tab.id));
+
+    if (pinnedCount > 0) {
+        showMessage(closableTabs.length + " Tabs geschlossen, " + pinnedCount + " angeheftete bleiben offen. Der Stand davor ist gesichert.");
+    }
+}
+
 async function renderOpenTabs() {
     const allWindows = await browser.windows.getAll({ populate: true, windowTypes: ["normal"] });
-    const allTabs = allWindows.flatMap((browserWindow) => browserWindow.tabs);
+    const everyTab = allWindows.flatMap((browserWindow) => browserWindow.tabs);
+    const filteredTabs = await filterOpenTabs(everyTab);
+    const allTabs = filteredTabs === null ? everyTab : filteredTabs;
+    const visibleTabIds = new Set(allTabs.map((tab) => tab.id));
+    const filterInfo = document.getElementById("offen-filter-info");
+
+    filterInfo.textContent = filteredTabs === null ? "" : filteredTabs.length + " von " + everyTab.length + " Tabs passen";
+
     const grouping = document.getElementById("offen-gruppierung").value;
     const container = document.getElementById("offen-liste");
 
     // Doppelte zaehlen
     const countByUrl = new Map();
 
-    for (const tab of allTabs) {
+    for (const tab of everyTab) {
         const key = urlWithoutFragment(tab.url);
         countByUrl.set(key, (countByUrl.get(key) || 0) + 1);
     }
@@ -588,7 +693,7 @@ async function renderOpenTabs() {
     const duplicateCount = Array.from(countByUrl.values()).reduce((sum, count) => sum + count - 1, 0);
 
     document.getElementById("offen-anzahl").textContent =
-        allWindows.length + " Fenster, " + allTabs.length + " Tabs, davon " + duplicateCount + " doppelt";
+        allWindows.length + " Fenster, " + everyTab.length + " Tabs, davon " + duplicateCount + " doppelt";
 
     const buildOpenTabRow = (tab) => {
         const badges = [];
@@ -647,9 +752,15 @@ async function renderOpenTabs() {
     }
 
     allWindows.forEach((browserWindow, windowIndex) => {
+        const windowTabs = browserWindow.tabs.filter((tab) => visibleTabIds.has(tab.id));
+
+        if (windowTabs.length === 0) {
+            return;
+        }
+
         container.append(createElement("section", { className: "gruppe" }, [
-            createElement("h3", { text: "Fenster " + (windowIndex + 1) + " (" + browserWindow.tabs.length + " Tabs)" + (browserWindow.focused ? " · aktiv" : "") }),
-            createElement("ol", { className: "tabliste" }, browserWindow.tabs.map(buildOpenTabRow))
+            createElement("h3", { text: "Fenster " + (windowIndex + 1) + " (" + windowTabs.length + " Tabs)" + (browserWindow.focused ? " · aktiv" : "") }),
+            createElement("ol", { className: "tabliste" }, windowTabs.map(buildOpenTabRow))
         ]));
     });
 }
@@ -695,6 +806,105 @@ async function closeDuplicateTabs() {
     }
 
     await closeTabsSafely(duplicateIds);
+}
+
+/**
+ * Fuellt die Vorschlagsliste mit den schon benutzten Tags.
+ */
+async function fillTagSuggestions() {
+    const summaries = await TabArchivDb.listSnapshots(true);
+    const tagCounts = new Map();
+
+    for (const summary of summaries) {
+        if (summary.kind === "tag" && summary.label) {
+            tagCounts.set(summary.label, (tagCounts.get(summary.label) || 0) + summary.tabCount);
+        }
+    }
+
+    const sortedTags = Array.from(tagCounts.keys()).sort((left, right) => left.localeCompare(right, "de"));
+
+    // Dropdown beim Speichern
+    const tagSelect = document.getElementById("tag-auswahl");
+    tagSelect.replaceChildren(
+        createElement("option", { text: sortedTags.length > 0 ? "– vorhandener Tag –" : "– noch keine Tags –", attributes: { value: "" } }),
+        ...sortedTags.map((tagName) => createElement("option", { text: tagName + " (" + tagCounts.get(tagName) + ")", attributes: { value: tagName } })));
+
+    // Filter im Verlauf, Auswahl behalten
+    const historySelect = document.getElementById("verlauf-tag");
+    const previousValue = historySelect.value;
+    historySelect.replaceChildren(
+        createElement("option", { text: "Alle Einträge", attributes: { value: "" } }),
+        createElement("option", { text: "Nur Tags", attributes: { value: "*" } }),
+        ...sortedTags.map((tagName) => createElement("option", { text: "Tag: " + tagName, attributes: { value: tagName } })));
+    historySelect.value = previousValue;
+
+    if (historySelect.value !== previousValue) {
+        historySelect.value = "";
+    }
+}
+
+/**
+ * Speichert die angekreuzten Tabs (oder, wenn keiner angekreuzt ist, alle
+ * Filtertreffer) unter dem eingegebenen Tag und schliesst sie.
+ */
+async function saveTabsUnderTagAndClose() {
+    const tagName = document.getElementById("offen-tag").value.trim();
+
+    if (tagName === "") {
+        showMessage("Erst einen Tag eingeben.");
+        return;
+    }
+
+    const allTabs = await browser.tabs.query({ windowType: "normal" });
+    const checkedIds = Array.from(document.querySelectorAll("#offen-liste input[type=checkbox]:checked"))
+        .map((checkbox) => checkbox.tabId)
+        .filter((tabId) => tabId !== undefined);
+
+    let chosenTabs;
+
+    if (checkedIds.length > 0) {
+        const checkedSet = new Set(checkedIds);
+        chosenTabs = allTabs.filter((tab) => checkedSet.has(tab.id));
+    } else {
+        chosenTabs = await filterOpenTabs(allTabs);
+
+        if (chosenTabs === null) {
+            showMessage("Tabs ankreuzen oder oben einen Filter eingeben.");
+            return;
+        }
+    }
+
+    const ownUrl = browser.runtime.getURL("");
+    const pinnedCount = chosenTabs.filter((tab) => tab.pinned).length;
+    const closableTabs = chosenTabs.filter((tab) => !tab.pinned && !tab.url.startsWith(ownUrl));
+
+    if (closableTabs.length === 0) {
+        showMessage("Keine passenden Tabs gefunden.");
+        return;
+    }
+
+    if (!window.confirm(closableTabs.length + " Tabs unter \"" + tagName + "\" speichern und schließen?")) {
+        return;
+    }
+
+    const tabIds = closableTabs.map((tab) => tab.id);
+    const tagSnapshotId = await browser.runtime.sendMessage({ type: "save-tag", tag: tagName, tabIds: tabIds });
+
+    if (!tagSnapshotId) {
+        showMessage("Speichern hat nicht geklappt, es wurde nichts geschlossen.");
+        return;
+    }
+
+    await closeTabsSafely(tabIds);
+    await fillTagSuggestions();
+
+    let text = closableTabs.length + " Tabs unter \"" + tagName + "\" gespeichert und geschlossen. Wiederfinden: Verlauf oder Suche nach dem Tag.";
+
+    if (pinnedCount > 0) {
+        text += " " + pinnedCount + " angeheftete bleiben offen.";
+    }
+
+    showMessage(text);
 }
 
 // ------ Einstellungen
@@ -933,8 +1143,26 @@ function wireUpPage() {
     });
 
     document.getElementById("nur-markierte").addEventListener("change", renderTimeline);
+    document.getElementById("verlauf-tag").addEventListener("change", renderTimeline);
+
+    document.getElementById("tag-auswahl").addEventListener("change", (event) => {
+        if (event.target.value !== "") {
+            document.getElementById("offen-tag").value = event.target.value;
+        }
+    });
 
     document.getElementById("offen-gruppierung").addEventListener("change", renderOpenTabs);
+
+    let openFilterTimer = null;
+
+    document.getElementById("offen-filter").addEventListener("input", () => {
+        clearTimeout(openFilterTimer);
+        openFilterTimer = setTimeout(renderOpenTabs, 200);
+    });
+
+    document.getElementById("offen-treffer-schliessen").addEventListener("click", closeFilteredTabs);
+    document.getElementById("offen-tag-speichern").addEventListener("click", saveTabsUnderTagAndClose);
+    fillTagSuggestions();
     document.getElementById("offen-doppelte-schliessen").addEventListener("click", closeDuplicateTabs);
     document.getElementById("offen-auswahl-schliessen").addEventListener("click", () => {
         const checkedBoxes = Array.from(document.querySelectorAll("#offen-liste input[type=checkbox]:checked"));
